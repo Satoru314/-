@@ -9,10 +9,12 @@ on:
 jobs:
   bridge:
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
     steps:
       - name: Re-post @codex lines as human comment
         env:
-          GH_TOKEN: ${{ secrets.CODEX_PAT }}
+          GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           EVENT_NAME: ${{ github.event_name }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -29,7 +31,7 @@ jobs:
             BODY="$COMMENT_BODY"
           fi
 
-          if [[ "${AUTHOR,,}" != *"copilot"* ]]; then
+          if [ "$AUTHOR" != "github-copilot[bot]" ] && [ "$AUTHOR" != "github-copilot" ]; then
             echo "Author '$AUTHOR' is not Copilot, skipping"
             exit 0
           fi
