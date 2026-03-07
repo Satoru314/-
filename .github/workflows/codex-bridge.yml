@@ -1,0 +1,40 @@
+name: Codex Bridge
+
+on:
+  pull_request_review:
+    types: [submitted]
+  pull_request_review_comment:
+    types: [created]
+
+jobs:
+  bridge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-post @codex lines as human comment
+        env:
+          GH_TOKEN: ${{ secrets.CODEX_PAT }}
+          REPO: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEW_AUTHOR: ${{ github.event.review.user.login }}
+          REVIEW_BODY: ${{ github.event.review.body }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request_review" ]; then
+            AUTHOR="$REVIEW_AUTHOR"
+            BODY="$REVIEW_BODY"
+          else
+            AUTHOR="$COMMENT_AUTHOR"
+            BODY="$COMMENT_BODY"
+          fi
+
+          if [[ "$AUTHOR" != *"copilot"* ]]; then
+            echo "Author '$AUTHOR' is not Copilot, skipping"
+            exit 0
+          fi
+
+          echo "$BODY" | grep "^@codex" | while IFS= read -r line; do
+            echo "Posting: $line"
+            gh pr comment "$PR_NUMBER" --repo "$REPO" --body "$line"
+          done
