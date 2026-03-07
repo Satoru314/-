@@ -4,20 +4,25 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
 
+concurrency:
+  group: codex-review-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   review:
+    if: github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.event.pull_request.head.commit.message, 'codex:')
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pull-requests: write
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.head_ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
       - name: Run Codex
-        uses: openai/codex-action@v1
+        uses: openai/codex-action@f30db16b9bd5c4b8e9e19794b2074fa3437ea1e8
         with:
           openai-api-key: ${{ secrets.OPENAI_API_KEY }}
           prompt: "このPRの変更内容を確認して、バグや問題点があれば修正してください。修正が不要な場合は何もしないでください。"
@@ -27,7 +32,7 @@ jobs:
         run: |
           git config user.name "codex-action"
           git config user.email "codex@users.noreply.github.com"
-          if git diff --quiet; then
+          if [ -z "$(git status --porcelain)" ]; then
             echo "No changes to commit"
           else
             git add -A
