@@ -1,0 +1,36 @@
+name: Codex Auto Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+
+      - name: Run Codex
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt: "このPRの変更内容を確認して、バグや問題点があれば修正してください。修正が不要な場合は何もしないでください。"
+          sandbox: workspace-write
+
+      - name: Commit fixes
+        run: |
+          git config user.name "codex-action"
+          git config user.email "codex@users.noreply.github.com"
+          if git diff --quiet; then
+            echo "No changes to commit"
+          else
+            git add -A
+            git commit -m "codex: auto-fix"
+            git push
+          fi
